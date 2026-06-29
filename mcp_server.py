@@ -15,14 +15,18 @@ docs = {
 }
 
 @mcp.tool(name="read_doc", description="Read the contents of a document and return it as a string")
-def read_doc(doc_id: Field(description="The ID of the document to read")) -> str:
+def read_doc(doc_id: str = Field(description="The ID of the document to read")) -> str:
     if doc_id in docs:
         return docs[doc_id]
     else:
         raise ValueError(f"Document with ID '{doc_id}' not found.")
 
 @mcp.tool(name="edit_doc", description="Edit the contents of a document by replacing a string in the document contents with a new a string")    
-def edit_doc(doc_id: Field(description="The ID of the document to edit"), old_string: Field(description="The text to replace. Must match exactly including whitespace"), new_string: Field(description="The new text to insert in place of the old text")):
+def edit_doc(
+    doc_id: str = Field(description="The ID of the document to edit"),
+    old_string: str = Field(description="The text to replace. Must match exactly including whitespace"),
+    new_string: str = Field(description="The new text to insert in place of the old text")
+):
     if doc_id not in docs:
         raise ValueError(f"Document with ID '{doc_id}' not found.")
     

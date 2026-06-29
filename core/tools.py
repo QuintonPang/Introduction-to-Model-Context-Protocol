@@ -1,8 +1,7 @@
 import json
-from typing import Optional, Literal, List
+from typing import Optional, Literal, List, Any, Dict
 from mcp.types import CallToolResult, Tool, TextContent
 from mcp_client import MCPClient
-from anthropic.types import Message, ToolResultBlockParam
 
 
 class ToolManager:
@@ -40,7 +39,7 @@ class ToolManager:
         tool_use_id: str,
         text: str,
         status: Literal["success"] | Literal["error"],
-    ) -> ToolResultBlockParam:
+    ) -> Dict[str, Any]:
         """Builds a tool result part dictionary."""
         return {
             "tool_use_id": tool_use_id,
@@ -51,17 +50,24 @@ class ToolManager:
 
     @classmethod
     async def execute_tool_requests(
-        cls, clients: dict[str, MCPClient], message: Message
-    ) -> List[ToolResultBlockParam]:
+        cls, clients: dict[str, MCPClient], message: Any
+    ) -> List[Dict[str, Any]]:
         """Executes a list of tool requests against the provided clients."""
-        tool_requests = [
-            block for block in message.content if block.type == "tool_use"
-        ]
-        tool_result_blocks: list[ToolResultBlockParam] = []
-        for tool_request in tool_requests:
-            tool_use_id = tool_request.id
-            tool_name = tool_request.name
-            tool_input = tool_request.input
+        tool_result_blocks: list[Dict[str, Any]] = []
+        
+        tool_calls = getattr(message, "tool_calls", None)
+        if not tool_calls:
+            return tool_result_blocks
+
+        for tool_call in tool_calls:
+            tool_use_id = tool_call.id
+            tool_name = tool_call.function.name
+            tool_input = tool_call.function.arguments
+            if isinstance(tool_input, str):
+                try:
+                    tool_input = json.loads(tool_input)
+                except Exception:
+                    pass
 
             client = await cls._find_client_with_tool(
                 list(clients.values()), tool_name
@@ -98,9 +104,7 @@ class ToolManager:
                 tool_result_part = cls._build_tool_result_part(
                     tool_use_id,
                     json.dumps({"error": error_message}),
-                    "error"
-                    if tool_output and tool_output.isError
-                    else "success",
+                    "error",
                 )
 
             tool_result_blocks.append(tool_result_part)
